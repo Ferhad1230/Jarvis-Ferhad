@@ -2,6 +2,7 @@ name: Apply patch zip
 
 on:
   push:
+    branches: [ main ]
     paths: [ 'patch.zip' ]
   workflow_dispatch:
 
