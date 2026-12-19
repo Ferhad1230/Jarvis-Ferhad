@@ -1,0 +1,189 @@
+--- a/main.py
++++ b/main.py
+@@ -46,6 +46,8 @@
+ from actions.weather   import get_weather_summary
+ from actions.screen_vision import analyze_screen
+ from actions.youtube_stats import get_youtube_channel_report
++from actions.gemini_tools import google_search, ask_gemini, deliver_answer
++from wake_word import WakeWordListener, extract_command
+ 
+ # ── Paths ───────────────────────────────────────────────────────────────────
+ from app_paths import resource_path
+@@ -252,6 +254,13 @@
+         self.ui.on_effects_state_change = self._on_effects_state_change
+         self.ui.on_webcam_toggle = self._on_webcam_toggle_ui
+         self._paused             = False
++        self._pending_wake_text  = None
++        self._wake = None
++        if bool(get_app_config_value("wake_word_enabled", True)):
++            self._wake = WakeWordListener(
++                self._on_wake_word, SEND_SAMPLE_RATE,
++                language=str(get_app_config_value("wake_word_lang", "tr-TR") or "tr-TR"),
++            )
+ 
+     def _on_pause_toggle(self, paused: bool):
+         self._paused = paused
+@@ -280,8 +289,70 @@
+         elif tool_name == "get_weather":
+             self.ui.focus_panel("weather", duration_ms=5600)
+ 
++    # ── "Hey Jarvis" ─────────────────────────────────────────────────────────
++    def _send_to_model(self, text: str):
++        """Metni Gemini oturumuna gönderir; oturum hazır değilse bağlanınca gönderilir."""
++        if self._loop and self.session:
++            asyncio.run_coroutine_threadsafe(
++                self.session.send_client_content(
++                    turns={"parts": [{"text": text}]}, turn_complete=True),
++                self._loop,
++            )
++        else:
++            self._pending_wake_text = text
++
++    def _flush_pending(self):
++        pending, self._pending_wake_text = self._pending_wake_text, None
++        if pending:
++            self._send_to_model(pending)
++
++    def _on_wake_word(self, command: str = ""):
++        """Sesli veya yazılı 'Hey Jarvis' (PAUSED iken). Başka thread'den çağrılabilir."""
++        if not self._paused:
++            return
++        self._paused = False
++        if self._wake:
++            self._wake.reset()
++        self.ui.wake_up()                       # paused=False, LISTENING, pencere öne
++        if command:
++            self.ui.write_log(f"Siz: {command}")  # bekletmeden doğrudan icra
++            self._send_to_model(command)
++        else:
++            self._send_to_model(
++                "[UYANDIRMA] Kullanıcı 'Hey Jarvis' diyerek seni uyandırdı. "
++                "Tek kısa cümleyle selamla ve dinlediğini söyle.")
++
++    async def _standby_listen(self):
++        """PAUSED + canlı oturum yok: yalnızca oyanma sözü için mikrofonu dinler."""
++        if not (self._wake and self._wake.available):
++            await asyncio.sleep(1)
++            return
++        try:
++            stream = await asyncio.to_thread(
++                pya.open, format=FORMAT, channels=CHANNELS,
++                rate=SEND_SAMPLE_RATE, input=True, frames_per_buffer=CHUNK_SIZE)
++        except Exception as e:
++            print(f"[Wake] Mikrofon açılamadı: {e}")
++            await asyncio.sleep(3)
++            return
++        print("[Wake] 💤 Beklemede — 'Hey Jarvis' dinleniyor")
++        try:
++            while self._paused:
++                data = await asyncio.to_thread(
++                    stream.read, CHUNK_SIZE, exception_on_overflow=False)
++                if not self.ui.muted:
++                    self._wake.feed(data)
++        except Exception as e:
++            print(f"[Wake] Dinleme hatası: {e}")
++            await asyncio.sleep(1)
++        finally:
++            stream.close()
++
+     def _on_text_command(self, text: str):
+         if self._paused:
++            hit, cmd = extract_command(text)
++            if hit:
++                self._on_wake_word(cmd)
+             return
+         self.ui.write_log(f"Siz: {text}")
+         if not self._loop or not self.session:
+@@ -629,6 +700,45 @@
+                 )
+                 result = r or "WhatsApp kişisi kaydedildi."
+ 
++            elif name == "google_search":
++                q = str(args.get("query", "") or "")
++                self.ui.write_log(f"SYS: Google araştırması: {q}")
++                r = await loop.run_in_executor(
++                    None, lambda: google_search(
++                        q,
++                        int(args.get("max_results", 5) or 5),
++                        bool(args.get("open_browser", False)),
++                    ))
++                result = r or "Araştırma tamamlandı."
++
++            elif name == "ask_gemini":
++                self.ui.write_log("SYS: Gemini'ye soruluyor...")
++                r = await loop.run_in_executor(
++                    None, lambda: ask_gemini(
++                        args.get("question", ""),
++                        bool(args.get("use_search", True)),
++                        args.get("deliver_to", "chat"),
++                        args.get("recipient_name", ""),
++                        args.get("phone_number", ""),
++                        args.get("file_path", ""),
++                        bool(args.get("send_now", False)),
++                        ui_write=self.ui.write_answer,
++                    ))
++                result = r or "Gemini cevabı alındı."
++
++            elif name == "deliver_answer":
++                r = await loop.run_in_executor(
++                    None, lambda: deliver_answer(
++                        args.get("text", ""),
++                        args.get("destination", "chat"),
++                        args.get("recipient_name", ""),
++                        args.get("phone_number", ""),
++                        args.get("file_path", ""),
++                        bool(args.get("send_now", False)),
++                        ui_write=self.ui.write_answer,
++                    ))
++                result = r or "Cevap iletildi."
++
+             else:
+                 result = f"Bilinmeyen araç: {name}"
+ 
+@@ -638,7 +748,8 @@
+             traceback.print_exc()
+             self.speak_error(name, e)
+ 
+-        tool_failed = self._result_looks_like_error(result)
++        _chk = str(result)[:90] if name in ("google_search", "ask_gemini", "deliver_answer") else result
++        tool_failed = self._result_looks_like_error(_chk)
+         if tool_failed:
+             if not had_exception:
+                 self.ui.set_state("ERROR")
+@@ -709,7 +820,10 @@
+                     stream.read, CHUNK_SIZE, exception_on_overflow=False)
+                 with self._speaking_lock:
+                     jarvis_speaking = self._is_speaking
+-                if not jarvis_speaking and not self.ui.muted and not self._paused:
++                if self._paused:
++                    if self._wake and not self.ui.muted:
++                        self._wake.feed(data)
++                elif not jarvis_speaking and not self.ui.muted:
+                     await self.out_queue.put({"data": data, "mime_type": "audio/pcm"})
+         except Exception as e:
+             print(f"[JARVIS] ❌ Mikrofon: {e}")
+@@ -815,7 +929,7 @@
+         while True:
+             # Duraklatılmışsa bağlanma, bekle
+             if self._paused:
+-                await asyncio.sleep(1)
++                await self._standby_listen()
+                 continue
+ 
+             try:
+@@ -843,6 +957,7 @@
+                     connect_attempts = 0          # başarılı bağlantı → sayaç sıfırla
+                     self.ui.set_state("LISTENING")
+                     self.ui.write_log("SYS: JARVIS hazır. Dinliyorum...")
++                    self._flush_pending()
+ 
+                     tg.create_task(self._send_realtime())
+                     tg.create_task(self._listen_audio())
+@@ -855,6 +970,7 @@
+                 print(f"[JARVIS] ⚠️ {e}")
+                 traceback.print_exc()
+                 self.set_speaking(False)
++                self.session = None
+                 # Webcam akışını durdur — yeni session'da yeniden başlayacak
+                 if self._webcam_streamer.is_active:
+                     self._webcam_streamer.stop()

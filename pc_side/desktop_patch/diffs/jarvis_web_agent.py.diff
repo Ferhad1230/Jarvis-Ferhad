@@ -1,0 +1,46 @@
+--- a/jarvis_web/agent.py
++++ b/jarvis_web/agent.py
+@@ -41,6 +41,7 @@
+ from actions.media     import play_media, control_media
+ from actions.screen_vision import analyze_screen
+ from actions.youtube_stats import get_youtube_channel_report
++from actions.gemini_tools import google_search, ask_gemini, deliver_answer
+ 
+ RECONNECT_DELAY = 3.0
+ 
+@@ -146,6 +147,35 @@
+                 args.get("aliases", ""),
+             ) or "WhatsApp kişisi kaydedildi."
+ 
++        if name == "google_search":
++            return google_search(
++                args.get("query", ""),
++                int(args.get("max_results", 5) or 5),
++                bool(args.get("open_browser", False)),
++            )
++
++        if name == "ask_gemini":
++            # chat hedefi: ui_write yok → metin sonuçla döner, server.py web log'una yazar
++            return ask_gemini(
++                args.get("question", ""),
++                bool(args.get("use_search", True)),
++                args.get("deliver_to", "chat"),
++                args.get("recipient_name", ""),
++                args.get("phone_number", ""),
++                args.get("file_path", ""),
++                bool(args.get("send_now", False)),
++            )
++
++        if name == "deliver_answer":
++            return deliver_answer(
++                args.get("text", ""),
++                args.get("destination", "chat"),
++                args.get("recipient_name", ""),
++                args.get("phone_number", ""),
++                args.get("file_path", ""),
++                bool(args.get("send_now", False)),
++            )
++
+         return f"Bilinmeyen araç: {name}"
+ 
+     except Exception as e:

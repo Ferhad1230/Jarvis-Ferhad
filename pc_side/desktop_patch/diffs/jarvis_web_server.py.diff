@@ -1,0 +1,27 @@
+--- a/jarvis_web/server.py
++++ b/jarvis_web/server.py
+@@ -93,6 +93,8 @@
+ SERVER_TOOLS = {"get_weather", "save_memory", "delete_memory"}
+ # Tarayıcıya yönlendirilen araçlar
+ CLIENT_TOOLS = {"toggle_webcam"}
++# Sonucu (destination=chat ise) web sohbet penceresine de yazılan araçlar
++WEB_CHAT_DELIVERY_TOOLS = {"ask_gemini", "deliver_answer"}
+ # Geri kalan her şey → bilgisayar ajanı
+ # Herkese açık modda İZİN VERİLEN araçlar (bilgisayar/hesap kontrolü hariç)
+ PUBLIC_TOOLS = {"get_weather", "toggle_webcam"}
+@@ -484,6 +486,15 @@
+         else:
+             result = await agent_hub.call_tool(name, args)
+ 
++        # "Cevabı bura gönder": agent ajanda ui yok → metni web sohbet log'una biz yazarız
++        if name in WEB_CHAT_DELIVERY_TOOLS and not str(result).startswith(
++                ("Bilgisayar bağlı değil", "Gemini cavab verə bilmədi", "Gemini boş", "Gemini üçün")):
++            dest = str(args.get("deliver_to" if name == "ask_gemini" else "destination", "chat")
++                       or "").strip().lower()
++            if dest in ("chat", "bura", "here", "log", "sohbet", "söhbət"):
++                shown = args.get("text") if name == "deliver_answer" else str(result).split("\n\n", 1)[-1]
++                await self.send_json({"type": "log", "who": "jarvis", "text": str(shown or result)})
++
+         print(f"[Sunucu] 📤 {name} → {str(result)[:80]}")
+         return result
+ 

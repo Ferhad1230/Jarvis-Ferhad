@@ -1,0 +1,59 @@
+--- a/ui.py
++++ b/ui.py
+@@ -1945,6 +1945,56 @@
+     def set_user_speaking(self, value: bool):
+         self.mark_user_activity(value)
+ 
++    # ── "Hey Jarvis": cevap yazma, pencereyi öne getirme, duraklatmadan çıkma ──
++    def write_answer(self, text: str):
++        """Log penceresine yazar (thread-safe). write_log'dan farkı: metin içindeki 'error' / 'siz:' gibi
++        sözcükler durumu (ERROR/THINKING) değiştirmez; uzun cevaplar bölünür."""
++        text = str(text or "").strip()
++        if not text:
++            return
++
++        def _push():
++            for part in [p for p in text.split("\n") if p.strip()]:
++                self.typing_queue.append(part if part.lower().startswith("jarvis:") else "JARVIS: " + part)
++            if not self.is_typing:
++                self._start_typing()
++
++        self.root.after(0, _push)
++
++    def bring_to_front(self):
++        """Pencereyi simge durumundan çıkarıp öne getirir (thread-safe)."""
++        def _do():
++            try:
++                self.root.deiconify()
++                self.root.lift()
++                self.root.attributes("-topmost", True)
++                self.root.after(500, lambda: self.root.attributes("-topmost", False))
++                self.root.focus_force()
++            except Exception:
++                pass
++            try:
++                from actions.platform_utils import focus_window
++                focus_window("J.A.R.V.I.S")
++            except Exception:
++                pass
++
++        self.root.after(0, _do)
++
++    def wake_up(self):
++        """'Hey Jarvis' → duraklatmadan çık (paused=False), LISTENING, pencereyi öne getir. Thread-safe."""
++        def _do():
++            self.bring_to_front()
++            if self.paused:
++                self.paused = False
++                self._draw_pause_button()
++                self.write_log("SYS: Hey Jarvis — JARVIS uyandı.")
++                self._sync_sound_state()
++                if self.on_pause_toggle:
++                    threading.Thread(target=self.on_pause_toggle, args=(False,), daemon=True).start()
++            self.set_state("LISTENING")
++
++        self.root.after(0, _do)
++
+     def mark_user_activity(self, active: bool = True):
+         self.user_speaking = active
+         self._user_speaking_until = time.time() + (0.9 if active else 0.0)

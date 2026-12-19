@@ -1,0 +1,66 @@
+--- a/tool_defs.py
++++ b/tool_defs.py
+@@ -464,5 +464,63 @@
+             },
+             "required": ["display_name", "phone_number"]
+         }
++    },
++    {
++        "name": "google_search",
++        "description": (
++            "Google'da / internette araştırma yapar; güncel ve doğru bilgiyi özet + kaynak linkleriyle döndürür. "
++            "Kullanıcı 'Google'da ara', 'araştır', 'internetten bak', 'son haberler', 'güncel fiyat/bilgi' dediğinde "
++            "veya güncel bilgi gerektiren her soruda kullan. 'bilmiyorum' demeden önce mutlaka bunu dene."
++        ),
++        "parameters": {
++            "type": "OBJECT",
++            "properties": {
++                "query": {"type": "STRING", "description": "Aranacak konu/sorgu"},
++                "max_results": {"type": "INTEGER", "description": "Gösterilecek kaynak sayısı (varsayılan 5)"},
++                "open_browser": {"type": "BOOLEAN", "description": "true ise arama sonuçları tarayıcıda da açılır"}
++            },
++            "required": ["query"]
++        }
++    },
++    {
++        "name": "ask_gemini",
++        "description": (
++            "Ayrı bir Gemini sorgusu yapar (varsayılan: Google Search ile desteklenmiş) ve cevabı istenen yere iletir. "
++            "'Gemini'ye sor', 'Gemini'den cevabı al ve bura/WhatsApp'a/dosyaya gönder' gibi isteklerde kullan. "
++            "deliver_to: chat (bura = JARVIS sohbet/log penceresi), whatsapp, file, clipboard veya boş (sadece sana döner)."
++        ),
++        "parameters": {
++            "type": "OBJECT",
++            "properties": {
++                "question": {"type": "STRING", "description": "Gemini'ye sorulacak soru/görev"},
++                "use_search": {"type": "BOOLEAN", "description": "Google araması kullan (varsayılan true)"},
++                "deliver_to": {"type": "STRING", "description": "chat | whatsapp | file | clipboard | boş"},
++                "recipient_name": {"type": "STRING", "description": "deliver_to=whatsapp için kişi adı"},
++                "phone_number": {"type": "STRING", "description": "deliver_to=whatsapp için numara"},
++                "file_path": {"type": "STRING", "description": "deliver_to=file için dosya adı/yolu (.txt/.md, kullanıcı klasörü içinde)"},
++                "send_now": {"type": "BOOLEAN", "description": "WhatsApp'ta otomatik gönder"}
++            },
++            "required": ["question"]
++        }
++    },
++    {
++        "name": "deliver_answer",
++        "description": (
++            "Hazır bir metni (örn. az önce aldığın Gemini/araştırma cevabı) istenen yere iletir: "
++            "chat (bura = JARVIS sohbet penceresi), whatsapp, file, clipboard. "
++            "Kullanıcı 'cevabı bura yaz', 'bunu WhatsApp'tan gönder', 'dosyaya kaydet', 'panoya kopyala' dediğinde kullan."
++        ),
++        "parameters": {
++            "type": "OBJECT",
++            "properties": {
++                "text": {"type": "STRING", "description": "İletilecek tam metin"},
++                "destination": {"type": "STRING", "description": "chat | whatsapp | file | clipboard"},
++                "recipient_name": {"type": "STRING", "description": "WhatsApp kişi adı"},
++                "phone_number": {"type": "STRING", "description": "WhatsApp numarası"},
++                "file_path": {"type": "STRING", "description": "Dosya adı/yolu (.txt/.md)"},
++                "send_now": {"type": "BOOLEAN", "description": "WhatsApp'ta otomatik gönder"}
++            },
++            "required": ["text", "destination"]
++        }
+     }
+ ]
