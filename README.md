@@ -2,7 +2,11 @@
 
 ## Əməkdaşlar
 
-Layihə [Mirunex](https://mirunex.com) və **IboSh** ilə əməkdaşlıq edir.
+Layihə [Mirunex](https://mirunex.com) və **@_.ibosh** ilə əməkdaşlıq edir.
+
+Mirunex ideyaları veb saytlar, mobil tətbiqlər və rəqəmsal platformalar vasitəsilə həyata keçirən IT komandasıdır. Komandanın dizayna və istifadəçi təcrübəsinə verdiyi önəmi yüksək qiymətləndiririk.
+
+Mirunex ilə əlaqə [info@mirunex.com](mailto:info@mirunex.com) vasitəsilə mümkündür.
 
 Masaüstü J.A.R.V.I.S layihəsinin Android portu (Kotlin + Jetpack Compose). Alət adları/arqumentləri `tool_defs.py` ilə eynidir.
 
