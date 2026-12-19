@@ -49,6 +49,12 @@ LAN-da şifrələmə yoxdur (ws://); internetdən istifadə üçün cloudflare t
 RECORD_AUDIO, CAMERA, READ/WRITE_CALENDAR, READ_CONTACTS, POST_NOTIFICATIONS (13+), SET_ALARM, QUERY_ALL_PACKAGES (open_app üçün), FOREGROUND_SERVICE_MICROPHONE. İcazələr lazım olduqda işləmə zamanı soruşulur.
 
 ## Build
+
+### APK-nin lokal kompüterə avtomatik endirilməsi
+
+Windows-da `scripts/Install-JarvisApkSync.ps1` skripti **JARVIS APK Sync** tapşırığını yaradır. Tapşırıq hər 5 dəqiqədə `main` üçün uğurlu Android build-i yoxlayır və yeni APK-ni `local-apk/JARVIS-latest.apk` yoluna endirir. Bu qovluq Git-ə əlavə edilmir.
+
+GitHub CLI quraşdırılmış və hesabınıza daxil edilmiş olmalıdır. İlkin qurulum üçün PowerShell-də `pwsh -NoProfile -File .\scripts\Install-JarvisApkSync.ps1` işlədin. Nəticələr `local-apk/sync.log` faylında görünür.
 **GitHub Actions:** repo-nu push et → Actions → "Android" → artifact `jarvis-apk` (debug APK). 
 **Lokal:** JDK 17 + Android SDK + Gradle 8.7: `gradle :app:assembleDebug` → `app/build/outputs/apk/debug/app-debug.apk`.
 **Release imzası:** `keytool -genkey -v -keystore jarvis.jks -alias jarvis -keyalg RSA -keysize 2048 -validity 10000`, sonra env: `KEYSTORE_PATH, KEYSTORE_PASSWORD, KEY_ALIAS, KEY_PASSWORD`, `gradle :app:assembleRelease`. (CI üçün secrets: `KEYSTORE_B64` və s.)
