@@ -2,7 +2,7 @@
 
 ## Əməkdaşlar
 
-Layihə [Mirunex](https://mirunex.com) və **@_.ibosh** ilə əməkdaşlıq edir.
+Layihə [Mirunex](https://mirunex.com) və **.ibosh** ilə əməkdaşlıq edir.
 
 Mirunex ideyaları veb saytlar, mobil tətbiqlər və rəqəmsal platformalar vasitəsilə həyata keçirən IT komandasıdır. Komandanın dizayna və istifadəçi təcrübəsinə verdiyi önəmi yüksək qiymətləndiririk.
 
