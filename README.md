@@ -52,7 +52,7 @@ RECORD_AUDIO, CAMERA, READ/WRITE_CALENDAR, READ_CONTACTS, POST_NOTIFICATIONS (13
 
 ### APK-nin lokal kompüterə avtomatik endirilməsi
 
-Windows-da `scripts/Install-JarvisApkSync.ps1` skripti **JARVIS APK Sync** tapşırığını yaradır. Tapşırıq hər 5 dəqiqədə `main` üçün uğurlu Android build-i yoxlayır və yeni APK-ni `local-apk/JARVIS-latest.apk` yoluna endirir. Bu qovluq Git-ə əlavə edilmir.
+Android mənbə və Gradle faylları dəyişəndə `main` üçün APK build-i başlayır. Windows-da `scripts/Install-JarvisApkSync.ps1` skripti **JARVIS APK Sync** tapşırığını yaradır. Tapşırıq hər 5 dəqiqədə uğurlu build-i yoxlayır. Yeni build olduqda APK-ni GitHub Release kimi yayımlayır və `local-apk/JARVIS-latest.apk` yoluna endirir. İlk işə düşmədə mövcud build başlanğıc kimi qeyd olunur. Bu qovluq Git-ə əlavə edilmir.
 
 GitHub CLI quraşdırılmış və hesabınıza daxil edilmiş olmalıdır. İlkin qurulum üçün PowerShell-də `pwsh -NoProfile -File .\scripts\Install-JarvisApkSync.ps1` işlədin. Nəticələr `local-apk/sync.log` faylında görünür.
 **GitHub Actions:** repo-nu push et → Actions → "Android" → artifact `jarvis-apk` (debug APK). 
