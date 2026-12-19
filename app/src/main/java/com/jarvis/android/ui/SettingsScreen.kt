@@ -42,10 +42,10 @@ fun SettingsScreen(c: JarvisController, onBack: () -> Unit) {
     ) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             HudButton("←", onBack)
-            HudLabel("TƏNZİMLƏMƏLƏR", Hud.PRI, 16, true)
+            HudLabel("JARVIS / TƏNZİMLƏMƏLƏR", Hud.PRI, 16, true)
         }
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            TABS.forEachIndexed { i, t -> HudButton(t, { tab = i }, Modifier.weight(1f), Hud.PRI, tab == i) }
+        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).bracketPanel().padding(6.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            TABS.forEachIndexed { i, t -> HudButton(t, { tab = i }, color = Hud.PRI, active = tab == i) }
         }
         when (tab) {
             0 -> ProvidersTab(c)
