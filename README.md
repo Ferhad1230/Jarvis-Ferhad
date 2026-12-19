@@ -1,5 +1,9 @@
 # J.A.R.V.I.S — Android
 
+## Əməkdaşlar
+
+Layihə [Mirunex](https://mirunex.com) və **IboSh** ilə əməkdaşlıq edir.
+
 Masaüstü J.A.R.V.I.S layihəsinin Android portu (Kotlin + Jetpack Compose). Alət adları/arqumentləri `tool_defs.py` ilə eynidir.
 
 > ⚠ Bu kod yazıldığı mühitdə **kompilyasiya olunmayıb** (Android SDK/Maven əlçatmaz idi). İlk build-də kiçik kompilyasiya xətaları ola bilər — GitHub Actions log-unu göndər, düzəldim.
