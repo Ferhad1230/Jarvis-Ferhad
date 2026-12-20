@@ -307,7 +307,8 @@ class JarvisController(private val app: Context) : PhoneHost {
             flushUserBuf()
             val t = synchronized(bufLock) { val x = outBuf.toString(); outBuf.setLength(0); x }
             addLog("JARVIS", t)
-            if (!speaking && _ui.value.state != JState.ERROR) setIdle()
+            if (speaking) player?.finishTurn()
+            else if (_ui.value.state != JState.ERROR) setIdle()
         }
 
         override fun onInterrupted() {
