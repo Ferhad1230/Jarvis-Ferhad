@@ -8,6 +8,7 @@ import android.os.Build
 import android.provider.MediaStore
 import android.text.Html
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.withContext
 import okhttp3.FormBody
 import okhttp3.Request
@@ -36,15 +37,19 @@ class GeminiTools(
     private companion object {
         const val MAX_SOURCES = 8
         const val MAX_ANSWER_CHARS = 6000
+        const val REASONING_MODEL = "gemini-3.8-flash"
         const val UA = "Mozilla/5.0 (Linux; Android 14) JARVIS"
     }
 
     private data class Gen(val text: String, val sources: List<Pair<String, String>>)
+    private val mathCache = object : LinkedHashMap<String, String>(32, 0.75f, true) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, String>?): Boolean = size > 32
+    }
 
     // ───────────────────────── Ortaq ─────────────────────────
     private suspend fun generate(
         prompt: String, useSearch: Boolean, system: String, imageB64: String? = null,
-        codeExec: Boolean = false, model: String? = null,
+        codeExec: Boolean = false, model: String? = null, reasoning: Boolean = false,
     ): Gen {
         val key = settings.apiKey(ProviderId.GEMINI)
         if (key.isBlank()) throw IllegalStateException("Gemini API açarı yoxdur (Tənzimləmələr → PROVIDERS → Gemini).")
@@ -63,10 +68,13 @@ class GeminiTools(
         else if (codeExec) body.put("tools", JSONArray().put(JSONObject().put("code_execution", JSONObject())))
 
         val base = settings.baseUrl(ProviderId.GEMINI)
-        val resp = Http.postJson(
-            "$base/v1beta/models/${model ?: settings.searchModel}:generateContent",
-            mapOf("x-goog-api-key" to key), body,
-        )
+        val selectedModel = model ?: settings.searchModel
+        val url = "$base/v1beta/models/$selectedModel:generateContent"
+        val headers = mapOf("x-goog-api-key" to key)
+        val resp = if (reasoning && selectedModel == REASONING_MODEL)
+            GeminiThinking.post(url, headers, body, selectedModel, "MEDIUM")
+            else if (codeExec) Http.postJson(url, headers, body)
+            else GeminiThinking.post(url, headers, body, selectedModel)
         val cand = resp.optJSONArray("candidates")?.optJSONObject(0)
         val parts = cand?.optJSONObject("content")?.optJSONArray("parts")
         val sb = StringBuilder()
@@ -232,20 +240,30 @@ class GeminiTools(
     suspend fun solveMath(problem: String): String {
         val p = problem.trim()
         if (p.isEmpty()) return "Məsələ boşdur."
+        MathEval.tryExpression(p)?.let { return it }
+        val models = listOf(REASONING_MODEL, settings.mathModel, settings.searchModel).distinct()
+        val cacheKey = models.joinToString("\u0000") + "\u0000" + p
+        synchronized(mathCache) { mathCache[cacheKey] }?.let { return it }
         val sys = "Sən dəqiq elmi-texniki həllediçisən (riyaziyyat, fizika, kimya, biologiya hesabları, mühəndislik, statistika, maliyyə, " +
             "vahid çevirmə, tarix/vaxt hesabı, həndəsə). Bütün hesablamaları Python kodu icra edərək (code execution) yoxla; " +
             "sympy, numpy, scipy (scipy.constants elmi sabitlər üçün) istifadə et; kodsuz təxmin etmə. " +
             "Cavabı məsələnin dilində, qısa addımlarla, düsturla və aydın YEKUN CAVAB sətri ilə (vahidlərlə) ver. " +
             "Rəqəmləri dəqiq yaz; yuvarlaqlaşdırma lazımdırsa göstər."
-        val models = listOf(settings.mathModel, settings.searchModel).distinct()
         var lastErr = ""
         for (m in models) {
             try {
-                val g = generate(p, false, sys, codeExec = true, model = m)
-                if (g.text.isNotBlank()) return g.text.take(MAX_ANSWER_CHARS)
+                val g = generate(p, false, sys, codeExec = true, model = m, reasoning = m == REASONING_MODEL)
+                if (g.text.isNotBlank()) {
+                    val answer = g.text.take(MAX_ANSWER_CHARS)
+                    synchronized(mathCache) { mathCache[cacheKey] = answer }
+                    return answer
+                }
                 lastErr = "boş cavab"
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
                 lastErr = e.message ?: e.javaClass.simpleName
+                if (e is ProviderException && e.httpCode in setOf(401, 403)) break
             }
         }
         return "solve_math alınmadı ($lastErr). Sadə ifadə üçün calculate aləti ilə hesabla; cavabı təxmin etmə."
@@ -346,17 +364,29 @@ class GeminiTools(
     suspend fun askGemini(a: JSONObject): String {
         val question = a.optString("question").trim()
         if (question.isEmpty()) return "Gemini üçün sual boşdur."
-        val useSearch = a.optBoolean("use_search", true)
+        val useSearch = a.optBoolean("use_search", false)
+        val reasoning = a.optBoolean("reasoning", false)
+        val model = if (reasoning) REASONING_MODEL else null
         val sys = "Sualın dilində dəqiq və qısa cavab ver. Uydurma; bilmirsənsə bunu de."
+        suspend fun request(search: Boolean): Gen = try {
+            generate(question, search, sys, model = model, reasoning = reasoning)
+        } catch (e: ProviderException) {
+            if (!reasoning || e.httpCode !in setOf(404, 429, 502, 503, 504)) throw e
+            generate(question, search, sys)
+        }
         var searched = useSearch
         val g = try {
-            generate(question, useSearch, sys)
+            request(useSearch)
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
             // Axtarış grounding-i bəzi açarlarda (pulsuz səviyyə) bağlıdır → axtarışsız yenidən cəhd
             if (!useSearch) return "Gemini cavab verə bilmədi: ${e.message ?: e.javaClass.simpleName}"
             try {
                 searched = false
-                generate(question, false, sys)
+                request(false)
+            } catch (e2: CancellationException) {
+                throw e2
             } catch (e2: Exception) {
                 return "Gemini cavab verə bilmədi: ${e2.message ?: e2.javaClass.simpleName}"
             }

@@ -104,10 +104,11 @@ object ToolDefs {
             "'Bilmirəm' deməzdən əvvəl mütləq bunu sına.",
             listOf(s("query", "Axtarılacaq mövzu/sorğu"), n("max_results", "Göstəriləcək mənbə sayı (susmaya görə 5)"),
                 b("open_browser", "true isə nəticələr brauzerdə də açılır")), listOf("query"), Route.PHONE_ONLY),
-        ToolDef("ask_gemini", "Ayrıca Gemini sorğusu edir (susmaya görə Google Search ilə) və cavabı istənilən yerə ötürür. " +
+        ToolDef("ask_gemini", "Ayrıca Gemini sorğusu edir və cavabı istənilən yerə ötürür. Aktual məlumat lazım olduqda use_search=true ver. " +
             "'Gemini-yə sor', 'Gemini-dən cavabı al və bura/WhatsApp-a/fayla göndər' kimi istəklərdə istifadə et. " +
             "deliver_to: chat (bura = JARVIS söhbət siyahısı), whatsapp, file, clipboard və ya boş (yalnız sənə qayıdır).",
-            listOf(s("question", "Gemini-yə veriləcək sual/tapşırıq"), b("use_search", "Google axtarışı istifadə et (susmaya görə true)"),
+            listOf(s("question", "Gemini-yə veriləcək sual/tapşırıq"), b("use_search", "Aktual məlumat üçün Google axtarışı istifadə et (susmaya görə false)"),
+                b("reasoning", "Mürəkkəb məntiq və çoxaddımlı suallar üçün Gemini 3.8 Flash seç (susmaya görə false)"),
                 s("deliver_to", "chat | whatsapp | file | clipboard | boş"), s("recipient_name", "deliver_to=whatsapp üçün şəxs adı"),
                 s("phone_number", "deliver_to=whatsapp üçün nömrə"), s("file_path", "deliver_to=file üçün fayl adı (.txt/.md)")),
             listOf("question"), Route.PHONE_ONLY),

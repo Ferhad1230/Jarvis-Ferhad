@@ -86,6 +86,37 @@ object Http {
     }
 }
 
+/** Fast responses for supported Gemini text models. Unknown models keep their defaults. */
+object GeminiThinking {
+    fun fastConfig(model: String): JSONObject? {
+        val id = model.substringAfterLast('/').lowercase()
+        return when {
+            id.startsWith("gemini-3.") || id.startsWith("gemini-3-") ->
+                JSONObject().put("thinkingLevel", "LOW")
+            id.startsWith("gemini-2.5-flash") -> JSONObject().put("thinkingBudget", 0)
+            id.startsWith("gemini-2.5-pro") -> JSONObject().put("thinkingBudget", 128)
+            else -> null
+        }
+    }
+
+    suspend fun post(url: String, headers: Map<String, String>, body: JSONObject, model: String, level: String? = null): JSONObject {
+        val config = fastConfig(model) ?: return Http.postJson(url, headers, body)
+        if (level != null && model.substringAfterLast('/').equals("gemini-3.8-flash", ignoreCase = true)) {
+            config.put("thinkingLevel", level)
+        }
+        val request = JSONObject(body.toString())
+        val generation = request.optJSONObject("generationConfig") ?: JSONObject().also { request.put("generationConfig", it) }
+        generation.put("thinkingConfig", config)
+        return try {
+            Http.postJson(url, headers, request)
+        } catch (e: ProviderException) {
+            if (e.httpCode != 400 || !e.message.orEmpty().contains("thinking", ignoreCase = true)) throw e
+            // Some model variants reject thinking configuration. Preserve compatibility.
+            Http.postJson(url, headers, body)
+        }
+    }
+}
+
 object Providers {
     fun create(settings: Settings, id: ProviderId): LlmProvider {
         val key = settings.apiKey(id)
@@ -340,10 +371,10 @@ class GeminiRest(
             .put("contents", contents)
         if (useTools) body.put("tools", JSONArray().put(JSONObject().put("functionDeclarations", ToolDefs.gemini())))
 
-        val resp = Http.postJson(
+        val resp = GeminiThinking.post(
             "$base/v1beta/models/$model:generateContent",
             mapOf("x-goog-api-key" to key),
-            body,
+            body, model,
         )
         val cands = resp.optJSONArray("candidates")
         if (cands == null || cands.length() == 0) {

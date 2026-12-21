@@ -93,11 +93,11 @@ class JarvisAccessibilityService : AccessibilityService() {
             val now = android.os.SystemClock.elapsedRealtime()
             if (uiEventRevision != previousRevision) {
                 sawChange = true
-                if (now - lastUiEventAt >= 110L) return
-            } else if (!sawChange && now - started >= 180L) {
+                if (now - lastUiEventAt >= 70L) return
+            } else if (!sawChange && now - started >= 110L) {
                 return
             }
-            delay(35L)
+            delay(20L)
         }
     }
 

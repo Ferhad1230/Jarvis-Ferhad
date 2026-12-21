@@ -36,6 +36,9 @@ scroll{direction}, swipe{x1,y1,x2,y2}, back, home, recents, notifications, quick
 wait{ms}, ask_user{question}, done{result}, fail{reason}.
 Choose indices only from the current snapshot. Prefer labeled clickable elements; use coordinates only when needed.
 After each action, the app supplies a fresh screen. Continue toward the full TASK; stop with done as soon as complete.
+Track the task's remaining parts using the recent actions. Check the current screen after navigation or typing.
+If an action failed or the screen did not change, choose a different relevant action or report the problem.
+Use done only when the visible state or an action result confirms the requested outcome. Never claim an unverified result.
 Mark risk high for sending, calling, payments, deletion, account/security changes, installs, permissions, and other real-world effects.
 Do not ask for a second confirmation when the user clearly requested the action; ask only for missing/ambiguous details.
 Never enter passwords, PINs, card numbers, or one-time codes. Do not bypass lock screens or operate JARVIS itself.
@@ -203,6 +206,7 @@ Never enter passwords, PINs, card numbers, or one-time codes. Do not bypass lock
     private suspend fun loop(task: String, maxSteps: Int): String {
         val svc = requireService() ?: return "Ekran idarəsi söndürüldü."
         val seen = HashMap<String, Int>()
+        val recent = ArrayDeque<String>()
         var lastResult = "Başlanğıc."
         val useShot = settings.agentVision && Build.VERSION.SDK_INT >= Build.VERSION_CODES.R
 
@@ -218,7 +222,7 @@ Never enter passwords, PINs, card numbers, or one-time codes. Do not bypass lock
                     val eventRevision = svc.uiRevision()
                     val result = execute(svc, snap, act, action)
                     if (action in setOf("click", "tap", "scroll", "back", "home")) {
-                        svc.awaitUiSettled(eventRevision, 320L)
+                        svc.awaitUiSettled(eventRevision, 240L)
                     }
                     return if (result.startsWith("OK")) "Tamamlandı: $result" else result
                 }
@@ -232,6 +236,10 @@ Never enter passwords, PINs, card numbers, or one-time codes. Do not bypass lock
                 append("TASK: ").append(task).append("\n")
                 append("STEP ").append(step).append('/').append(maxSteps).append('\n')
                 append("Last action result: ").append(lastResult).append('\n')
+                if (recent.isNotEmpty()) {
+                    append("Recent actions (oldest first):\n")
+                    recent.forEach { append(it).append('\n') }
+                }
                 if (snap == null) append("Screen: (unavailable — no active window)\n")
                 else {
                     append("App: ").append(snap.pkg).append("  Screen: ").append(snap.width).append('x').append(snap.height).append('\n')
@@ -282,10 +290,21 @@ Never enter passwords, PINs, card numbers, or one-time codes. Do not bypass lock
             } catch (e: Exception) {
                 "Xəta: ${e.message ?: e.javaClass.simpleName}"
             }
+            // Keep a small record so multi-step tasks retain context without resending old screens.
+            // Do not retain typed text in the model's action history.
+            val detail = when (action) {
+                "open_app" -> act.optString("name").take(60)
+                "click", "long_click" -> snap?.byIndex(act.optInt("index", -1))?.label.orEmpty().take(60)
+                "scroll" -> act.optString("direction").take(12)
+                else -> ""
+            }
+            val outcome = if (lastResult.startsWith("OK")) "OK" else lastResult.take(100)
+            recent.addLast("$action $detail → $outcome")
+            while (recent.size > 5) recent.removeFirst()
             // Wait for accessibility events to settle the next screen read. A bounded
             // event wait replaces the old fixed 900/250 ms sleep after every action.
             if (action in setOf("open_app", "click", "tap", "long_click", "type", "scroll", "swipe", "back", "home", "recents")) {
-                svc.awaitUiSettled(eventRevision, if (action == "open_app") 700L else 320L)
+                svc.awaitUiSettled(eventRevision, if (action == "open_app") 700L else 240L)
             }
         }
         return "Addım limiti ($maxSteps) bitdi, tapşırıq tam bitmədi. Son vəziyyət: $lastResult"

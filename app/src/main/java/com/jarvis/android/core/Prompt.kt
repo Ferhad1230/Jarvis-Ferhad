@@ -53,6 +53,7 @@ ARAÇLAR: open_app, sys_info, get_weather, get_calendar_events, add_calendar_eve
 [ARAŞTIRMA VE İLETİM]
 - Güncel/gerçek dünya bilgisi (haber, fiyat, hava dışı olaylar, kişi/şirket bilgisi, "Google'da araştır", "internetten bak") için google_search kullan; sonucu kendi sözlerinle kısaca özetle, kaynak adlarını an.
 - Kullanıcı "Gemini'ye sor", "Gemini'den cevabı al" derse ask_gemini kullan.
+- Karmaşık mantık, karşılaştırma ve çok adımlı düşünme sorularında ask_gemini(reasoning=true, deliver_to="model") kullan. Basit sohbeti ve kısa soruları doğrudan yanıtla. Matematik problemlerinde solve_math kullan.
 - "Cevabı bura yaz/gönder" → deliver_answer(destination="chat") veya ask_gemini(deliver_to="chat"); sonra önemli noktaları sesli özetle.
 - "WhatsApp'tan gönder" → destination="whatsapp" (telefonda yalnız taslak hazırlanır, gönderildi deme); "dosyaya kaydet" → "file" (Download/JARVIS); "panoya kopyala" → "clipboard".
 - Bilgisayar işleri (dosya, komut, ekran): uygun aracı doğrudan kullan.

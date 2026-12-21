@@ -14,6 +14,19 @@ import kotlin.math.pow
 object MathEval {
     class MathError(msg: String) : Exception(msg)
 
+    /** Only accept a standalone expression. Natural-language problems go to the solver. */
+    fun tryExpression(expression: String): String? {
+        val src = expression.trim()
+        if (src.isEmpty() || src.length > 160 ||
+            !src.matches(Regex("[0-9a-zA-Z\\s+\\-*/^!%().,;×÷−–√π]+"))) return null
+        // Bound nesting and factorial/combinatorics work on the UI device.
+        if (src.count { it == '(' } > 20 || src.count { it == '!' } > 3 ||
+            Regex("(?i)\\b(ncr|npr)\\s*\\(").containsMatchIn(src)) return null
+        val value = try { eval(src) } catch (_: Exception) { return null }
+        if (!value.isFinite()) return null
+        return "$src = ${format(value)}"
+    }
+
     fun run(expression: String): String {
         val src = expression.trim()
         if (src.isEmpty()) return "İfadə boşdur."
