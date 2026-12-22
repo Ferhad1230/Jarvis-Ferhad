@@ -82,10 +82,6 @@ object ToolDefs {
         ToolDef("delete_memory", "Daimi yaddaşdan qeydi silir. Mümkünsə category+key, əmin deyilsənsə match_text.",
             listOf(s("category", "notes | identity | preferences | projects"), s("key", "Silinəcək açar"),
                 s("match_text", "Qeydi tapmaq üçün təbii dil parçası")), emptyList(), Route.PHONE_ONLY),
-        ToolDef("send_whatsapp_message", "WhatsApp mesajı hazırlayır/göndərir. Telefonda WhatsApp açılır və mesaj hazır olur; kompüterdə (target=pc) Desktop/Web istifadə olunur.",
-            listOf(s("recipient_name", "Şəxs adı"), s("phone_number", "Beynəlxalq nömrə, məs. +905551112233"),
-                s("message", "Mesaj mətni"), s("app_target", "desktop | web | auto (yalnız PC üçün)"),
-                b("send_now", "true isə dərhal göndərməyə cəhd et"), TARGET), listOf("message"), Route.DUAL),
         ToolDef("calculate", "Dəqiq riyazi ifadə hesablayır. Hər hesab-kitabda (toplama, vurma, faiz, kök, qüvvət, triqonometriya, faktorial, vahid çevirməsi) nəticəni KAFADAN demə, bunu çağır. " +
             "Operatorlar: + - * / ^ ! %(faiz) və mötərizə; funksiyalar: sqrt cbrt abs ln log exp sin cos tan sind cosd tand asin acos atan floor ceil round pow min max mod fact gcd lcm ncr npr; sabitlər pi e. Onluq ayırıcı nöqtə (3.5), arqument ayırıcı vergül.",
             listOf(s("expression", "İfadə, məs: (12.5*8)/3 + 2^10 və ya sqrt(144)+15% və ya sind(30)")), listOf("expression"), Route.PHONE_ONLY),
@@ -95,9 +91,8 @@ object ToolDefs {
             "'kod yaz', 'script', 'funksiya', 'proqram', 'debug et', 'bunu düzəlt' istəklərində istifadə et. Kodu heç vaxt səslə oxuma: deliver_to ilə chat/fayl/panoya yaz.",
             listOf(s("task", "Kod tapşırığı və ya düzəldiləcək kod + xəta təsviri (tam mətn)"),
                 s("language", "Python | Kotlin | JavaScript | Java | C++ | ... (susmaya görə Python)"),
-                s("deliver_to", "chat | file | clipboard | whatsapp (susmaya görə chat)"),
-                s("file_path", "deliver_to=file üçün fayl adı (məs. kalkulyator.py)"),
-                s("recipient_name", "whatsapp üçün şəxs adı"), s("phone_number", "whatsapp üçün nömrə")),
+                s("deliver_to", "chat | file | clipboard (susmaya görə chat)"),
+                s("file_path", "deliver_to=file üçün fayl adı (məs. kalkulyator.py)")),
             listOf("task"), Route.PHONE_ONLY),
         ToolDef("google_search", "Google-da / internetdə araşdırma aparır; aktual məlumatı xülasə + mənbə linkləri ilə qaytarır. " +
             "'Google-da axtar', 'araşdır', 'internetdən bax', 'son xəbərlər', 'aktual qiymət' və aktual məlumat tələb edən hər sualda istifadə et. " +
@@ -105,35 +100,32 @@ object ToolDefs {
             listOf(s("query", "Axtarılacaq mövzu/sorğu"), n("max_results", "Göstəriləcək mənbə sayı (susmaya görə 5)"),
                 b("open_browser", "true isə nəticələr brauzerdə də açılır")), listOf("query"), Route.PHONE_ONLY),
         ToolDef("ask_gemini", "Ayrıca Gemini sorğusu edir və cavabı istənilən yerə ötürür. Aktual məlumat lazım olduqda use_search=true ver. " +
-            "'Gemini-yə sor', 'Gemini-dən cavabı al və bura/WhatsApp-a/fayla göndər' kimi istəklərdə istifadə et. " +
-            "deliver_to: chat (bura = JARVIS söhbət siyahısı), whatsapp, file, clipboard və ya boş (yalnız sənə qayıdır).",
+            "'Gemini-yə sor', 'Gemini-dən cavabı al və bura/fayla göndər' kimi istəklərdə istifadə et. " +
+            "WhatsApp üçün cavabı al, sonra phone_agent çağır. deliver_to: chat, file, clipboard və ya model.",
             listOf(s("question", "Gemini-yə veriləcək sual/tapşırıq"), b("use_search", "Aktual məlumat üçün Google axtarışı istifadə et (susmaya görə false)"),
                 b("reasoning", "Mürəkkəb məntiq və çoxaddımlı suallar üçün Gemini 3.8 Flash seç (susmaya görə false)"),
-                s("deliver_to", "chat | whatsapp | file | clipboard | boş"), s("recipient_name", "deliver_to=whatsapp üçün şəxs adı"),
-                s("phone_number", "deliver_to=whatsapp üçün nömrə"), s("file_path", "deliver_to=file üçün fayl adı (.txt/.md)")),
+                s("deliver_to", "chat | file | clipboard | model"), s("file_path", "deliver_to=file üçün fayl adı (.txt/.md)")),
             listOf("question"), Route.PHONE_ONLY),
         ToolDef("deliver_answer", "Hazır mətni (məs. indicə aldığın Gemini/araşdırma cavabı) istənilən yerə ötürür: " +
-            "chat (bura = JARVIS söhbət siyahısı), whatsapp, file, clipboard. " +
-            "İstifadəçi 'cavabı bura yaz', 'bunu WhatsApp-dan göndər', 'fayla saxla', 'panoya kopyala' deyəndə istifadə et.",
-            listOf(s("text", "Ötürüləcək tam mətn"), s("destination", "chat | whatsapp | file | clipboard"),
-                s("recipient_name", "WhatsApp şəxs adı"), s("phone_number", "WhatsApp nömrəsi"),
+            "chat (bura = JARVIS söhbət siyahısı), file, clipboard. " +
+            "WhatsApp üçün phone_agent istifadə et.",
+            listOf(s("text", "Ötürüləcək tam mətn"), s("destination", "chat | file | clipboard"),
                 s("file_path", "Fayl adı (.txt/.md)")), listOf("text", "destination"), Route.PHONE_ONLY),
         ToolDef("read_screen", "Telefon ekranını OXUYUR/görür (Accessibility + ekran görüntüsü) və ekranla bağlı suala cavab verir. " +
             "'Ekranda nə var', 'bu nədir', 'buna bax' kimi hallarda istifadə et.",
             listOf(s("question", "Ekranla bağlı sual (boş = ümumi təsvir)")), emptyList(), Route.PHONE_ONLY),
         ToolDef("phone_agent", "Telefonda MÜRƏKKƏB, çoxaddımlı tapşırığı ekranı görərək özü yerinə yetirir (tətbiq açır, toxunur, yazır, sürüşdürür). " +
+            "WhatsApp mesajları, kontakt axtarışı və zənglər üçün də bu aləti istifadə et. " +
             "Məs: 'Telegram-da Əlinin son mesajını tap', 'Ayarlarda Bluetooth-u söndür'. " +
             "Sadə tək əmrlər üçün (open_app, set_alarm və s.) bunu deyil, uyğun alətləri istifadə et.",
             listOf(s("task", "Tapşırığın tam təsviri, istifadəçinin dilində, konkret")), listOf("task"), Route.PHONE_ONLY),
-        ToolDef("save_whatsapp_contact", "Tez-tez istifadə olunan WhatsApp şəxsini ad və nömrə ilə yadda saxlayır.",
-            listOf(s("display_name", "Ad"), s("phone_number", "Beynəlxalq nömrə"),
-                s("aliases", "Vergüllə ayrılmış alternativ adlar"), TARGET), listOf("display_name", "phone_number"), Route.DUAL),
     )
 
     /** Qoşulu PC-nin (JARVIS.exe) bildirdiyi, yerli siyahıda olmayan alətlər. */
     @Volatile var extra: List<ToolDef> = emptyList()
 
-    private fun everything(): List<ToolDef> = all + extra
+    private val phoneAgentTools = setOf("send_whatsapp_message", "save_whatsapp_contact", "call_contact", "call_whatsapp", "whatsapp_call")
+    private fun everything(): List<ToolDef> = (all + extra).filterNot { it.name in phoneAgentTools }
     val byName: Map<String, ToolDef> get() = everything().associateBy { it.name }
 
     /** Gemini function declaration (PC-dən) → ToolDef (PC_ONLY). */

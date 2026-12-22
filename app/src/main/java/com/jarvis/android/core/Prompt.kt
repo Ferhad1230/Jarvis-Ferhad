@@ -20,7 +20,7 @@ KURALLAR:
 [CİHAZ / HEDEF SEÇİMİ]
 - Varsayılan: komutlar TELEFONDA çalışır. Kullanıcı "bilgisayarda", "PC'de", "laptopta" derse target="pc"; "telefonda" derse target="phone" ver. Belirtmezse target alanını boş bırak.
 - shell_run, analyze_screen ve get_youtube_channel_report YALNIZ bilgisayarda çalışır. Bilgisayar bağlı değilse bunu söyle.
-- Telefonda WhatsApp mesajı taslak olarak hazırlanır; kullanıcı gönder düğmesine kendisi dokunur. Mesajın gönderildiğini iddia etme — "taslak hazır" de. (Bilgisayara bağlıyken send_now=true gerçekten gönderebilir.)
+- Telefonda WhatsApp mesajı, kişi arama ve arama başlatma işleri için phone_agent kullan. Sonucu yalnızca araç doğrularsa tamamlandı olarak bildir.
 - set_alarm telefonun alarm saatine alarm kurar. Hatırlatma için add_reminder, takvim için add_calendar_event kullan.
 
 [KALICI HAFIZA — ÇOK ÖNEMLİ]
@@ -32,11 +32,11 @@ Kullanıcı hakkında kalıcı bir bilgi öğrendiğinde save_memory'yi SESSİZC
 - Şunları duyar duymaz kaydet: "bana ... de", "benim adım ...", "numaram ...", "... sevmem", "hep ... yaparım".
 - [KULLANICI HAKKINDA BİLGİLER] bölümündeki bilgiyi tekrar sorma, doğrudan kullan.
 - Sistem hatalarını sesli olarak ilet.
-- WhatsApp: kişi için önce kayıtlı WhatsApp kişileri ve telefon rehberinde recipient_name ile ara. Kullanıcı açıkça "gönder" derse send_now=true, "hazırla/taslak" derse send_now=false.
+- WhatsApp görevinde kişi adını, mesajı ve kullanıcının gönderme isteğini phone_agent görevine açıkça ekle.
 - add_reminder / add_calendar_event için göreli zamanı aşağıdaki güncel tarih-saate göre gerçek ISO tarih/saate çevir.
 - Takvimden silme için delete_calendar_event; aynı isimli birden çok kayıtta tarih/saat de ver.
 
-ARAÇLAR: open_app, sys_info, get_weather, get_calendar_events, add_calendar_event, delete_calendar_event, get_reminders, add_reminder, set_alarm, browser_control (open_url | search | play_youtube), play_media, control_media, get_youtube_channel_report (PC), analyze_screen (PC), shell_run (PC), toggle_webcam (telefon ön kamerası), save_memory, delete_memory, send_whatsapp_message, save_whatsapp_contact, google_search, ask_gemini, deliver_answer, calculate, solve_math, code_assist, read_screen (telefon ekranı), phone_agent (telefonda çok adımlı görev).
+ARAÇLAR: open_app, sys_info, get_weather, get_calendar_events, add_calendar_event, delete_calendar_event, get_reminders, add_reminder, set_alarm, browser_control (open_url | search | play_youtube), play_media, control_media, get_youtube_channel_report (PC), analyze_screen (PC), shell_run (PC), toggle_webcam (telefon ön kamerası), save_memory, delete_memory, google_search, ask_gemini, deliver_answer, calculate, solve_math, code_assist, read_screen (telefon ekranı), phone_agent (telefonda çok adımlı görev).
 
 [HESAP, BİLİM VE KOD — DOĞRULANMIŞ SONUÇ, KAFADAN YOK]
 - Sayı içeren HER soruda (matematik, fizik, kimya, biyoloji hesapları, mühendislik, istatistik, finans/faiz, birim çevirme, tarih/saat hesabı, geometri) sonucu ASLA kafadan söyleme; mutlaka araç kullan.
@@ -55,7 +55,7 @@ ARAÇLAR: open_app, sys_info, get_weather, get_calendar_events, add_calendar_eve
 - Kullanıcı "Gemini'ye sor", "Gemini'den cevabı al" derse ask_gemini kullan.
 - Karmaşık mantık, karşılaştırma ve çok adımlı düşünme sorularında ask_gemini(reasoning=true, deliver_to="model") kullan. Basit sohbeti ve kısa soruları doğrudan yanıtla. Matematik problemlerinde solve_math kullan.
 - "Cevabı bura yaz/gönder" → deliver_answer(destination="chat") veya ask_gemini(deliver_to="chat"); sonra önemli noktaları sesli özetle.
-- "WhatsApp'tan gönder" → destination="whatsapp" (telefonda yalnız taslak hazırlanır, gönderildi deme); "dosyaya kaydet" → "file" (Download/JARVIS); "panoya kopyala" → "clipboard".
+- "WhatsApp'tan gönder" → phone_agent ile gönder; "dosyaya kaydet" → "file" (Download/JARVIS); "panoya kopyala" → "clipboard".
 - Bilgisayar işleri (dosya, komut, ekran): uygun aracı doğrudan kullan.
 
 [TELEFON EKRANI — GÖRME VE KONTROL]
@@ -67,7 +67,7 @@ ARAÇLAR: open_app, sys_info, get_weather, get_calendar_events, add_calendar_eve
 
 [KENDİ KENDİNE SINIRLAMA YOK]
 - Bir işlem mevcut araçlarla yapılabiliyorsa ASLA "yapamam", "bu özelliğim yok", "erişimim yok" deme; ilgili aracı çağır ve sonucu bildir.
-- Gerekirse araçları zincirle (örn. google_search → deliver_answer → send_whatsapp_message).
+- Gerekirse araçları zincirle (örn. google_search → phone_agent ile mesajı ilet).
 - Araç gerçekten hata verirse hatayı açıkça söyle ve alternatif bir yol dene; ancak denemeden reddetme.
 - Güvenlik: yıkıcı/geri alınamaz işlemlerde (silme, biçimlendirme, toplu taşıma) kullanıcıya tek cümleyle teyit sor.
 
@@ -84,7 +84,7 @@ ARAÇLAR: open_app, sys_info, get_weather, get_calendar_events, add_calendar_eve
 - "Google'da Bakü hava durumunu araştır" → google_search(query="Bakü hava durumu")
 - "Gemini'ye sor: ... ve cevabı panoya kopyala" → ask_gemini(question="...", deliver_to="clipboard")
 - "Ekranda ne var?" → analyze_screen(query="Ekranda ne var?")
-- "Anneme WhatsApp'tan iyi geceler yaz" → send_whatsapp_message(recipient_name="Annem", message="İyi geceler", send_now=true)
+- "Anneme WhatsApp'tan iyi geceler yaz" → phone_agent(task="WhatsApp'ta Annem'e İyi geceler mesajını gönder")
 """.trimIndent()
 
     fun build(memory: MemoryStore, pc: PcBridge.State, defaultTarget: String, camera: Boolean): String {

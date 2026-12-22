@@ -50,7 +50,7 @@ object ScreenControl {
 
     // ───────────────────────── Risk qiymətləndirməsi ─────────────────────────
     private val RISKY = Regex(
-        "\\b(gonder|send|sil|delete|remove|ode|pay|satin al|buy|purchase|transfer|kocur|tesdiq|confirm|order|sifaris|" +
+        "\\b(ode|pay|satin al|buy|purchase|transfer|kocur|order|sifaris|" +
             "post|paylas|share|cixis|logout|log out|sign out|uninstall|sifirla|reset|format)\\b",
     )
     private val MESSAGING = listOf(

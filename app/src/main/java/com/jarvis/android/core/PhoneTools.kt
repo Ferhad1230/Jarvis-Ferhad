@@ -79,8 +79,6 @@ class PhoneTools(
             "toggle_webcam" -> host.setCamera(a.optString("action", "start").trim().lowercase() == "start")
             "save_memory" -> saveMemory(a)
             "delete_memory" -> memory.delete(a.optString("category"), a.optString("key"), a.optString("match_text"))
-            "send_whatsapp_message" -> whatsapp(a)
-            "save_whatsapp_contact" -> saveContact(a)
             "read_screen" -> ScreenControl.read(ctx, a.optInt("max_items", 80))
             "screen_action" -> ScreenControl.act(ctx, a)
             "see_phone_screen" -> gem.lookAtScreen(a.optString("query"))

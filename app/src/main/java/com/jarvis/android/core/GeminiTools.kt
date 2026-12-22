@@ -211,11 +211,7 @@ class GeminiTools(
         val dest = normDest(a.optString("destination", "chat").ifBlank { "chat" })
         return when (dest) {
             "chat" -> { host.writeAnswer(text); "Cavab söhbət pəncərəsinə yazıldı." }
-            "whatsapp" -> whatsapp(
-                JSONObject().put("message", text)
-                    .put("recipient_name", a.optString("recipient_name"))
-                    .put("phone_number", a.optString("phone_number")),
-            )
+            "whatsapp" -> "WhatsApp üçün phone_agent çağır. Şəxs: ${a.optString("recipient_name").ifBlank { a.optString("phone_number") }}\nMesaj: $text"
             "file" -> try {
                 val where = withContext(Dispatchers.IO) { writeFile(a.optString("file_path"), text) }
                 "Cavab fayla yazıldı: $where"

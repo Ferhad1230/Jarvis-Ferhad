@@ -88,11 +88,6 @@ class ToolRouter(
             val ok = gate.ask("Təqvim tədbirini sil", "'${clean.optString("title")}' $where silinsin?", danger = true)
             if (!ok) return "Silme işlemi kullanıcı tarafından onaylanmadı."
         }
-        if (name == "send_whatsapp_message" && dest == Dest.PC && clean.optBoolean("send_now", false) && settings.confirmRisky) {
-            val who = clean.optString("recipient_name").ifBlank { clean.optString("phone_number") }
-            val ok = gate.ask("WhatsApp mesajı göndər (PC)", "$who: ${clean.optString("message")}", danger = false)
-            if (!ok) return "Mesaj gönderimi kullanıcı tarafından onaylanmadı."
-        }
 
         debug("TOOL", "$name → ${dest.name} ${clean}")
         val out = try {

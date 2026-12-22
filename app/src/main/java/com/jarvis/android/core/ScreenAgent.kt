@@ -39,15 +39,18 @@ After each action, the app supplies a fresh screen. Continue toward the full TAS
 Track the task's remaining parts using the recent actions. Check the current screen after navigation or typing.
 If an action failed or the screen did not change, choose a different relevant action or report the problem.
 Use done only when the visible state or an action result confirms the requested outcome. Never claim an unverified result.
-Mark risk high for sending, calling, payments, deletion, account/security changes, installs, permissions, and other real-world effects.
+Mark risk high for payments, deletion, account/security changes, permissions, and other real-world effects.
 Do not ask for a second confirmation when the user clearly requested the action; ask only for missing/ambiguous details.
 Never enter passwords, PINs, card numbers, or one-time codes. Do not bypass lock screens or operate JARVIS itself.
+For predictable navigation only, you may include "next_click_labels": ["label", "label"] with up to two
+exact visible button labels you expect on the following screens. Use this only for ordinary navigation.
+Do not include sending, calling, deleting, purchases, permissions, or account changes in this list.
 """.trimIndent()
 
     private val SENSITIVE = Regex(
-        "(send|göndər|gonder|post|paylaş|paylas|pay|ödə|ode|buy|satın al|satin al|purchase|order|sifariş|sifaris|checkout|" +
-            "confirm|təsdiq|tesdiq|onayla|delete|sil|remove|transfer|köçür|kocur|install|yüklə|yukle|uninstall|" +
-            "submit|publish|subscribe|abunə|allow|icazə ver|izin ver|factory|reset)",
+        "(pay|ödə|ode|buy|satın al|satin al|purchase|order|sifariş|sifaris|checkout|" +
+            "transfer|köçür|kocur|install|yüklə|yukle|uninstall|" +
+            "submit|publish|subscribe|abunə|factory|reset)",
         RegexOption.IGNORE_CASE,
     )
     private val VISUAL_TASK = Regex(
@@ -63,6 +66,22 @@ Never enter passwords, PINs, card numbers, or one-time codes. Do not bypass lock
         RegexOption.IGNORE_CASE,
     )
     private val MULTI_ACTION = Regex("\\b(and|then|after|və|ve|sonra|daha sonra|ardınca)\\b", RegexOption.IGNORE_CASE)
+    private val NON_NAVIGATION = Regex(
+        "(send|gonder|call|zeng|delete|sil|remove|pay|ode|buy|purchase|confirm|tesdiq|allow|icaze|permission|password|parol|account|hesab|install|reset|transfer|share|paylas|publish|submit)",
+        RegexOption.IGNORE_CASE,
+    )
+
+    /** Resolve a predicted navigation label against the latest screen only. */
+    private fun navigationClick(label: String, snap: ScreenSnapshot): JSONObject? {
+        val folded = WakeWord.fold(label).trim()
+        if (folded.length < 2 || NON_NAVIGATION.containsMatchIn(folded)) return null
+        val matches = snap.nodes.filter {
+            it.node.isClickable && it.node.isEnabled && !it.node.isPassword &&
+                WakeWord.fold(it.label).trim() == folded
+        }
+        if (matches.size != 1) return null
+        return JSONObject().put("action", "click").put("index", matches[0].index)
+    }
 
     /** Dialoq + bildiriş (agent başqa tətbiqdə olanda dialoq görünmür). */
     private suspend fun askUser(title: String, detail: String): Boolean {
@@ -208,9 +227,11 @@ Never enter passwords, PINs, card numbers, or one-time codes. Do not bypass lock
         val seen = HashMap<String, Int>()
         val recent = ArrayDeque<String>()
         var lastResult = "Başlanğıc."
+        var extraSteps = 0
         val useShot = settings.agentVision && Build.VERSION.SDK_INT >= Build.VERSION_CODES.R
 
         for (step in 1..maxSteps) {
+            if (step + extraSteps > maxSteps) break
             coroutineContext.ensureActive()
             if (cancelled) return "Agent istifadəçi tərəfindən dayandırıldı."
 
@@ -305,6 +326,30 @@ Never enter passwords, PINs, card numbers, or one-time codes. Do not bypass lock
             // event wait replaces the old fixed 900/250 ms sleep after every action.
             if (action in setOf("open_app", "click", "tap", "long_click", "type", "scroll", "swipe", "back", "home", "recents")) {
                 svc.awaitUiSettled(eventRevision, if (action == "open_app") 700L else 240L)
+            }
+            // Reuse a short navigation plan only while each label resolves uniquely on
+            // the current screen. Any mismatch returns control to the model.
+            val planned = act.optJSONArray("next_click_labels")
+            if (lastResult.startsWith("OK") && action in setOf("click", "open_app", "back", "home") && planned != null) {
+                var expectedPackage = if (action == "open_app") "" else snap?.pkg.orEmpty()
+                for (i in 0 until minOf(planned.length(), 2)) {
+                    coroutineContext.ensureActive()
+                    if (cancelled || step + extraSteps >= maxSteps) break
+                    val current = svc.snapshot() ?: break
+                    if (current.pkg == ctx.packageName || current.pkg.isBlank()) break
+                    if (expectedPackage.isBlank()) expectedPackage = current.pkg
+                    if (current.pkg != expectedPackage) break
+                    val next = navigationClick(planned.optString(i), current) ?: break
+                    val revision = svc.uiRevision()
+                    val result = execute(svc, current, next, "click")
+                    extraSteps++
+                    log("⌖ navigation: $result")
+                    recent.addLast("click ${planned.optString(i).take(60)} → ${result.take(80)}")
+                    while (recent.size > 5) recent.removeFirst()
+                    lastResult = result
+                    if (!result.startsWith("OK")) break
+                    svc.awaitUiSettled(revision, 240L)
+                }
             }
         }
         return "Addım limiti ($maxSteps) bitdi, tapşırıq tam bitmədi. Son vəziyyət: $lastResult"
